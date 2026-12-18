@@ -1,0 +1,10 @@
+{
+  "$schema": "https://pi.dev/schemas/mcp.schema.json",
+  "mcpServers": {
+    "cyp-ues": {
+      "command": "node",
+      "args": ["dist/index.js"],
+      "description": "Unofficial read-only guide to Chabad Young Professionals UES: Shabbat, events, classes, and official links."
+    }
+  }
+}
