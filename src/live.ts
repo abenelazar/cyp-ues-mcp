@@ -21,9 +21,10 @@ import {
 } from "./content.js";
 import { htmlToText, parseEventPage, parseShabbatPage } from "./html.js";
 import { filterEvents, findEvent, parseIcal, type CypEvent } from "./ical.js";
-import { addDaysToIsoDate, addDaysToKey, clockLabel, dateToNyKey, formatNy, isDuringShabbat, minutesUntil, nyIcalStamp, nyNowKey, nyParts } from "./time.js";
+import { addDaysToIsoDate, addDaysToKey, addHoursToKey, clockLabel, dateToNyKey, formatNy, isDuringShabbat, minutesUntil, nyIcalStamp, nyNowKey, nyParts } from "./time.js";
 import { compareToShema, flagEvent, pairWindows } from "./watch.js";
 import { LIMITS, missingPhrases } from "./check.js";
+import { candleSubscribeUrl, giveFit, matchesWhen, priceHint, weekdayFromKey, weekendBounds, whichGroup } from "./fit.js";
 
 const FIFTEEN_MIN = 15 * 60 * 1000;
 
@@ -849,6 +850,83 @@ export async function freshness() {
 
 export function limits() {
   return LIMITS;
+}
+
+export async function happeningSoon(hours = 18) {
+  const nowKey = nyNowKey();
+  const untilKey = addHoursToKey(nowKey, hours);
+  const events = (await loadEvents()).filter((event) => event.endKey >= nowKey && event.startKey <= untilKey).map(publicEvent);
+  const shabbat = await thisShabbat().catch(() => null);
+  const flags = shabbat
+    ? flagEventSpans(events, shabbat.nearby, shabbat.candles.hebcal?.at, shabbat.havdalah.hebcal?.at)
+    : [];
+  return {
+    hours,
+    events,
+    flags,
+    note: events.length ? "These are public listings in the window. Confirm the page before you go." : "Nothing on the public CYP calendar in that window.",
+  };
+}
+
+export async function pickOption(input: { when?: "tonight" | "weekend" | "sunday" | "weeknight" | "any"; budget?: "free" | "paid" | "any" }) {
+  const when = input.when ?? "any";
+  const budget = input.budget ?? "any";
+  const events = when === "tonight" ? (await happeningSoon(18)).events : (await upcomingEvents({ days: 21, limit: 20 })).events;
+  const parts = nyParts();
+  const weekend = weekendBounds(parts.isoDate, parts.weekday as Weekday);
+  const chosen = events.filter((event) => {
+    if (when === "weekend" && (event.startKey < weekend.startKey || event.startKey > weekend.endKey)) return false;
+    if (when !== "tonight" && when !== "any" && when !== "weekend" && !matchesWhen(weekdayFromKey(event.startKey), when)) return false;
+    const hint = priceHint(`${event.title} ${event.description ?? ""}`);
+    if (budget === "any") return true;
+    if (budget === "paid") return hint !== "free";
+    return hint !== "paid";
+  });
+  return {
+    when,
+    budget,
+    options: chosen.slice(0, 5).map((event) => ({
+      ...event,
+      price: priceHint(`${event.title} ${event.description ?? ""}`),
+    })),
+    standing: when === "sunday" ? classesOnDay("Sun", CLASSES).today : when === "weeknight" ? CLASSES.filter((item) => /monday|tuesday|wednesday|thursday/i.test(item.when ?? "")) : [],
+    note: "Price is unknown unless the calendar text says so. Call what_it_costs before assuming an event is free. This does not RSVP.",
+  };
+}
+
+export function givingFit(input: { amount?: number; cadence?: "monthly" | "annual" | "once"; intent?: string }) {
+  return { ...giveFit(input), payments: POLICY.payments };
+}
+
+export function groupFor(intent: string) {
+  return whichGroup(intent);
+}
+
+export function shabbatSubscribe() {
+  const { lat, lon } = coords();
+  return candleSubscribeUrl(lat, lon);
+}
+
+export async function weekCard() {
+  const [shabbat, events, today, soon] = await Promise.all([
+    thisShabbat(),
+    upcomingEvents({ days: 7, limit: 8 }),
+    todayAtCyp(),
+    happeningSoon(18),
+  ]);
+  return {
+    phase: shabbat.duringShabbat ? "during" : "before-or-weekday",
+    parsha: shabbat.parsha.hebcal?.title ?? shabbat.parsha.cypPage,
+    candles: shabbat.candles,
+    havdalah: shabbat.havdalah,
+    today: { weekday: today.weekday, standing: today.standing, events: today.eventsToday },
+    soon: soon.events,
+    next7Days: events.events,
+    flags: flagEventSpans(events.events, shabbat.nearby, shabbat.candles.hebcal?.at, shabbat.havdalah.hebcal?.at),
+    saturday: shabbat.schedule.saturday,
+    policy: POLICY.ages,
+    note: "One card for the week. For fees call what_it_costs. For a street-by-street leave-by, call friday_arrival.",
+  };
 }
 
 export async function visitorGuide() {

@@ -111,6 +111,12 @@ That serves `http://127.0.0.1:8787/mcp`. Set `PORT` and `HOST` to change it. Do 
 | `trip_shabbat` | Greece listing plus Katerini candle times, not New York |
 | `freshness` | Whether the copied class and Shabbat phrases are still on the site |
 | `limits` | What this server will not do |
+| `week_card` | One card for candles, today, and the next 7 days |
+| `happening_soon` | Public events in the next several hours |
+| `pick` | Tonight, weekend, Sunday, or weeknight |
+| `give_fit` | Match a published club tier. Does not take payment |
+| `which_group` | Official group link. Does not join or match |
+| `shabbat_subscribe` | Hebcal candle-lighting calendar, separate from CYP events |
 
 Prompts: `plan_my_shabbat`, `im_new`, `one_weeknight`, `host_or_guest`, `friday_afternoon`, `invite_a_friend`, `leaving_the_office`, `visitor`, `what_today`, `i_just_moved`, `before_i_go`, `anything_to_watch`.
 

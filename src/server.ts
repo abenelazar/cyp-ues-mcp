@@ -39,6 +39,12 @@ import {
   tripShabbat,
   freshness,
   limits,
+  happeningSoon,
+  pickOption,
+  givingFit,
+  groupFor,
+  shabbatSubscribe,
+  weekCard,
 } from "./live.js";
 
 const INSTRUCTIONS = `Unofficial read-only guide to Chabad Young Professionals UES (chabadyp.org), for Jews ages 21–38 on Manhattan's Upper East Side.
@@ -67,7 +73,7 @@ const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: t
 const local = { ...readOnly, openWorldHint: false };
 
 export function createCypServer(): McpServer {
-  const server = new McpServer({ name: "cyp-ues", version: "0.5.0" }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: "cyp-ues", version: "0.6.0" }, { instructions: INSTRUCTIONS });
 
   server.registerTool(
     "this_shabbat",
@@ -668,6 +674,104 @@ export function createCypServer(): McpServer {
       annotations: local,
     },
     async () => ok(limits()),
+  );
+
+  server.registerTool(
+    "week_card",
+    {
+      title: "Week card",
+      description: "One card: candles, today, the next 7 days, and Shabbat or fast flags. For fees, call what_it_costs.",
+      annotations: readOnly,
+    },
+    async () => {
+      try {
+        return ok(await weekCard());
+      } catch (error) {
+        return fail(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "happening_soon",
+    {
+      title: "Happening soon",
+      description: "Public CYP events starting or still going in the next several hours.",
+      inputSchema: { hours: z.coerce.number().int().min(1).max(48).optional() },
+      annotations: readOnly,
+    },
+    async ({ hours }) => {
+      try {
+        return ok(await happeningSoon(hours));
+      } catch (error) {
+        return fail(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "pick",
+    {
+      title: "Pick an option",
+      description: "Filter public events by tonight, weekend, Sunday, or weeknight. Price is unknown unless the listing says so.",
+      inputSchema: {
+        when: z.enum(["tonight", "weekend", "sunday", "weeknight", "any"]).optional(),
+        budget: z.enum(["free", "paid", "any"]).optional(),
+      },
+      annotations: readOnly,
+    },
+    async (args) => {
+      try {
+        return ok(await pickOption(args));
+      } catch (error) {
+        return fail(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "give_fit",
+    {
+      title: "Which gift fits",
+      description: "Match a published club tier, membership, or kiddush link. Does not take payment.",
+      inputSchema: {
+        amount: z.coerce.number().positive().optional(),
+        cadence: z.enum(["monthly", "annual", "once"]).optional(),
+        intent: z.string().optional(),
+      },
+      annotations: local,
+    },
+    async (args) => ok(givingFit(args)),
+  );
+
+  server.registerTool(
+    "which_group",
+    {
+      title: "Which group",
+      description: "Official link for announcements, a class, or a Connect-page request. Does not join groups or match people.",
+      inputSchema: { intent: z.string().min(2) },
+      annotations: local,
+    },
+    async ({ intent }) => ok(groupFor(intent)),
+  );
+
+  server.registerTool(
+    "shabbat_subscribe",
+    {
+      title: "Subscribe to candle lighting",
+      description: "Hebcal iCal for Upper East Side candles and holidays. Not the CYP event calendar, and it does not RSVP.",
+      annotations: local,
+    },
+    async () => ok(shabbatSubscribe()),
+  );
+
+  server.registerResource(
+    "week-card",
+    "cyp://week",
+    { title: "This week", description: "Candles, today, and the next public events.", mimeType: "application/json" },
+    async (uri) => ({
+      contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify(await weekCard(), null, 2) }],
+    }),
   );
 
   server.registerResource(

@@ -114,6 +114,17 @@ export function minutesUntil(iso: string, now = new Date()): number {
   return Math.round((new Date(iso).getTime() - now.getTime()) / 60_000);
 }
 
+export function addHoursToKey(key: string, hours: number): string {
+  const year = Number(key.slice(0, 4));
+  const month = Number(key.slice(4, 6));
+  const day = Number(key.slice(6, 8));
+  const hour = Number(key.slice(8, 10));
+  const minute = Number(key.slice(10, 12));
+  const utc = new Date(Date.UTC(year, month - 1, day, hour + hours, minute, 0));
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${utc.getUTCFullYear()}${pad(utc.getUTCMonth() + 1)}${pad(utc.getUTCDate())}${pad(utc.getUTCHours())}${pad(utc.getUTCMinutes())}00`;
+}
+
 export function nyIcalStamp(date: Date): string {
   const parts = nyParts(date);
   return `${parts.year}${parts.month}${parts.day}T${parts.hour}${parts.minute}${parts.second}`;
